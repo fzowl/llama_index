@@ -766,5 +766,6 @@ def test_requests_identify_the_integration_and_model(model, payload):
 def test_async_client_identifies_the_integration():
     emb = VoyageEmbedding(model_name="voyage-4", voyage_api_key="NOT_A_VALID_KEY")
 
+    package = "llama-index-embeddings-voyageai"
     wrapper = emb._aclient._metadata_headers["X-Voyage-Wrapper"]
-    assert wrapper == emb._client._metadata_headers["X-Voyage-Wrapper"]
+    assert wrapper == f"{package}/{version(package)}"
