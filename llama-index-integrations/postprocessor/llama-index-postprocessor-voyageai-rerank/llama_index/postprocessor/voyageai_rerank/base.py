@@ -1,3 +1,4 @@
+from importlib.metadata import version as package_version
 from typing import Any, List, Optional
 
 from llama_index.core.bridge.pydantic import Field, PrivateAttr
@@ -11,6 +12,8 @@ from llama_index.core.postprocessor.types import BaseNodePostprocessor
 from llama_index.core.schema import MetadataMode, NodeWithScore, QueryBundle
 
 dispatcher = get_dispatcher(__name__)
+
+PACKAGE_NAME = "llama-index-postprocessor-voyageai-rerank"
 
 
 class VoyageAIRerank(BaseNodePostprocessor):
@@ -45,6 +48,8 @@ class VoyageAIRerank(BaseNodePostprocessor):
         top_n = top_n or top_k
         super().__init__(top_n=top_n, model=model, truncation=truncation)
         self._client = Client(api_key=api_key)
+        # Identify this integration in the X-Voyage-Wrapper request header.
+        self._client.append_client_metadata(PACKAGE_NAME, package_version(PACKAGE_NAME))
 
     @classmethod
     def class_name(cls) -> str:

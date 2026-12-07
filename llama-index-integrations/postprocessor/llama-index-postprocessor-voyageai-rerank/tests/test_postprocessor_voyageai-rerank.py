@@ -1,6 +1,10 @@
+import json
 import os
+from importlib.metadata import version
+from unittest.mock import patch
 
 import pytest
+import requests
 from pytest_mock import MockerFixture
 from voyageai.api_resources import VoyageResponse
 from voyageai.object.reranking import RerankingObject
@@ -75,3 +79,27 @@ def test_rerank_construction_with_optional_kwargs():
     assert not reranker.truncation
     assert reranker.top_n == 10
     assert reranker.model == "rerank-2"
+
+
+def test_request_identifies_the_integration_and_model():
+    response = requests.Response()
+    response.status_code = 200
+    response.headers["Content-Type"] = "application/json"
+    response._content = json.dumps(rerank_sample_response).encode()
+    reranker = VoyageAIRerank(model="rerank-3", api_key="NOT_A_VALID_KEY")
+
+    with patch("requests.Session.request", return_value=response) as request:
+        reranker.postprocess_nodes(
+            nodes=[
+                NodeWithScore(node=TextNode(text="text1")),
+                NodeWithScore(node=TextNode(text="text2")),
+            ],
+            query_bundle=QueryBundle(query_str="any query"),
+        )
+
+    headers = request.call_args.kwargs["headers"]
+    body = json.loads(request.call_args.kwargs["data"])
+    package = "llama-index-postprocessor-voyageai-rerank"
+    assert headers["X-Voyage-Wrapper"] == f"{package}/{version(package)}"
+    assert headers["X-Voyage-Model"] == body["model"] == "rerank-3"
+    assert headers["User-Agent"].startswith("voyageai-python/")
