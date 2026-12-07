@@ -1,7 +1,10 @@
+import json
+from importlib.metadata import version
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+import requests
 
 from llama_index.core.base.embeddings.base import BaseEmbedding
 from llama_index.embeddings.voyageai import VoyageEmbedding
@@ -702,3 +705,66 @@ def test_multimodal_embed_text_with_batching():
     assert mock_multimodal_embed.call_count == 2
     # Should return all 4 embeddings
     assert len(result) == 4
+
+
+def _json_response(payload: dict) -> requests.Response:
+    response = requests.Response()
+    response.status_code = 200
+    response.headers["Content-Type"] = "application/json"
+    response._content = json.dumps(payload).encode()
+    return response
+
+
+@pytest.mark.parametrize(
+    ("model", "payload"),
+    [
+        (
+            "voyage-4",
+            {
+                "object": "list",
+                "data": [{"object": "embedding", "embedding": [0.1], "index": 0}],
+                "model": "voyage-4",
+                "usage": {"total_tokens": 1},
+            },
+        ),
+        (
+            "voyage-context-4",
+            {
+                "object": "list",
+                "data": [
+                    {
+                        "object": "list",
+                        "index": 0,
+                        "data": [
+                            {"object": "embedding", "embedding": [0.1], "index": 0}
+                        ],
+                    }
+                ],
+                "model": "voyage-context-4",
+                "usage": {"total_tokens": 1},
+            },
+        ),
+    ],
+)
+def test_requests_identify_the_integration_and_model(model, payload):
+    emb = VoyageEmbedding(model_name=model, voyage_api_key="NOT_A_VALID_KEY")
+    emb._client.tokenize = Mock(return_value=[[1]])  # type: ignore[method-assign]
+
+    with patch(
+        "requests.Session.request", return_value=_json_response(payload)
+    ) as request:
+        emb._get_text_embedding("text")
+
+    headers = request.call_args.kwargs["headers"]
+    body = json.loads(request.call_args.kwargs["data"])
+    package = "llama-index-embeddings-voyageai"
+    assert headers["X-Voyage-Wrapper"] == f"{package}/{version(package)}"
+    assert headers["X-Voyage-Model"] == body["model"] == model
+    assert headers["User-Agent"].startswith("voyageai-python/")
+
+
+def test_async_client_identifies_the_integration():
+    emb = VoyageEmbedding(model_name="voyage-4", voyage_api_key="NOT_A_VALID_KEY")
+
+    wrapper = emb._aclient._metadata_headers["X-Voyage-Wrapper"]
+    assert wrapper == emb._client._metadata_headers["X-Voyage-Wrapper"]

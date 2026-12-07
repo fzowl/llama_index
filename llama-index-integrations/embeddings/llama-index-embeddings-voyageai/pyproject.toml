@@ -34,7 +34,7 @@ requires-python = ">=3.11,<4.0"
 readme = "README.md"
 license = "MIT"
 dependencies = [
-    "voyageai[video]>=0.4.0,<0.7.0",
+    "voyageai[video]>=0.6.1,<0.7.0",
     "llama-index-core>=0.13.0,<0.15",
 ]
 

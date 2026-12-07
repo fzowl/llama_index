@@ -2,6 +2,7 @@
 
 import logging
 import os
+from importlib.metadata import version as package_version
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Generator, List, Optional, Tuple, Union
@@ -24,6 +25,8 @@ from llama_index.core.embeddings import MultiModalEmbedding
 from llama_index.core.schema import ImageType
 
 logger = logging.getLogger(__name__)
+
+PACKAGE_NAME = "llama-index-embeddings-voyageai"
 
 MAX_BATCH_SIZE = 1000
 
@@ -138,6 +141,9 @@ class VoyageEmbedding(MultiModalEmbedding):
 
         self._client = voyageai.Client(api_key=voyage_api_key)
         self._aclient = voyageai.AsyncClient(api_key=voyage_api_key)
+        # Identify this integration in the X-Voyage-Wrapper request header.
+        for client in (self._client, self._aclient):
+            client.append_client_metadata(PACKAGE_NAME, package_version(PACKAGE_NAME))
         self.truncation = truncation
         self.output_dtype = output_dtype
         self.output_dimension = output_dimension
